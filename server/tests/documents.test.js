@@ -35,7 +35,10 @@ const send = (s, m, url) => s.agent[m](url).set('Origin', ORIGIN).set('X-CSRF-To
 function uploadReq(s, { buf, name = 'notes.pdf', mime = 'application/pdf', fields = {}, a = app } = {}) {
   const req = (a === app ? send(s, 'post', '/api/admin/documents') : request(a).post('/api/admin/documents').set('Cookie', s.cookie).set('Origin', ORIGIN).set('X-CSRF-Token', s.csrf));
   const f = { title: 'Unit 1 Notes', subjectId: String(subject._id), ...fields };
-  for (const [k, v] of Object.entries(f)) req.field(k, v);
+  for (const [k, v] of Object.entries(f)) {
+    if (Array.isArray(v)) v.forEach((value) => req.field(k, value));
+    else req.field(k, v);
+  }
   return buf ? req.attach('file', buf, { filename: name, contentType: mime }) : req;
 }
 const upload = (s, o) => uploadReq(s, o);
@@ -278,10 +281,21 @@ describe('management', () => {
     const fields = { title: 'Database Systems Notes', academicCategory: 'engineering', academicYear: '2', branch: 'IT', semester: '3', materialType: 'study-notes', publish: 'true' };
     const first = await upload(adminS, { buf: await pdf(), fields });
     expect(first.status).toBe(201);
-    expect(first.body).toMatchObject({ academicCategory: 'engineering', academicYear: 2, branch: 'IT', semester: 3, materialType: 'study-notes', publicationStatus: 'published', processingStatus: 'ready' });
+    expect(first.body).toMatchObject({ academicCategory: 'engineering', academicYear: 2, branch: ['IT'], semester: 3, materialType: 'study-notes', publicationStatus: 'published', processingStatus: 'ready' });
     expect((await studentS.agent.get('/api/documents?academicCategory=engineering&academicYear=2&branch=IT&semester=3')).body.items[0].title).toBe('Database Systems Notes');
     expect((await upload(adminS, { buf: await pdf(), fields })).status).toBe(409);
     expect(storage.objects.size).toBe(1);
+  });
+  it('uploads engineering material to multiple branches and returns it in each branch catalogue', async () => {
+    const fields = { title: 'Shared Engineering Notes', academicCategory: 'engineering', academicYear: '2', branch: ['IT', 'CS'], semester: '3', publish: 'true' };
+    const uploaded = await upload(adminS, { buf: await pdf(), fields });
+    expect(uploaded.status).toBe(201);
+    expect(uploaded.body.branch).toEqual(['IT', 'CS']);
+    for (const branch of fields.branch) {
+      const result = await studentS.agent.get(`/api/documents?academicCategory=engineering&academicYear=2&branch=${branch}&semester=3`);
+      expect(result.body.items.map((doc) => doc.title)).toEqual(['Shared Engineering Notes']);
+    }
+    expect((await upload(adminS, { buf: await pdf(), fields })).status).toBe(409);
   });
   it('replaces an existing file only after verifying the new stored object', async () => {
     const original = await upload(adminS, { buf: await pdf(1) });

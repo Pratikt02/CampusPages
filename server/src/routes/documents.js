@@ -24,7 +24,7 @@ const dto = (d) => ({
   subject: d.subject?.name ? { id: String(d.subject._id), name: d.subject.name } : null,
   semester: d.semester ?? null, fileType: d.fileType, pageCount: d.pageCount ?? null,
   academicCategory: d.academicCategory ?? 'legacy', academicYear: d.academicYear ?? null,
-  branch: d.branch ?? null, standard: d.standard ?? null, course: d.course ?? null,
+  branch: d.branch == null ? null : (Array.isArray(d.branch) ? d.branch : [d.branch]), standard: d.standard ?? null, course: d.course ?? null,
   materialType: d.materialType ?? 'study-notes',
   width: d.width ?? null, height: d.height ?? null, fileSize: d.fileSize, createdAt: d.createdAt,
 });

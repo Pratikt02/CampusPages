@@ -3235,6 +3235,11 @@ body {
 .notes-search:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .notes-search input { min-width: 0; width: 100%; border: 0; outline: 0; box-shadow: none; }
 .notes-admin-context { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.branch-select { min-width: 0; padding: 0; border: 0; }
+.branch-select legend { margin-bottom: .5rem; font-weight: 600; }
+.branch-select-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.branch-select-option { display: flex; align-items: center; gap: .45rem; font-weight: 500; }
+.branch-select-option input { width: auto; min-height: auto; margin: 0; accent-color: var(--brand); }
 .doc-material-badge { margin-left: auto; }
 .doc-card-actions { position: relative; z-index: 1; display: flex; justify-content: center; gap: .55rem; margin-top: .4rem; }
 .notes-results { display: grid; gap: var(--space-4); }

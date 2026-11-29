@@ -6,7 +6,7 @@ import { useToast } from '../../../components/Toast.jsx';
 import { UploadDropzone, precheck } from '../../../components/UploadDropzone.jsx';
 import { ErrorState } from '../../../components/StateViews.jsx';
 
-const EMPTY = { title: '', description: '', subjectId: '', semester: '', academicCategory: 'engineering', academicYear: '', branch: '', standard: '', course: '', materialType: 'study-notes' };
+const EMPTY = { title: '', description: '', subjectId: '', semester: '', academicCategory: 'engineering', academicYear: '', branch: [], standard: '', course: '', materialType: 'study-notes' };
 const BRANCHES = ['CS', 'IT', 'ENTC', 'MECH', 'Civil', 'AIDS'];
 const MATERIAL_TYPES = [['study-notes', 'Study Notes'], ['previous-year-question-paper', 'Previous-Year Question Papers'], ['practical-file', 'Practical Files'], ['lab-manual', 'Lab Manuals'], ['syllabus', 'Syllabus']];
 
@@ -27,6 +27,10 @@ export default function AdminUpload() {
   useEffect(() => () => ctl.current?.abort(), []);
   const busy = phase === 'uploading' || phase === 'processing';
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const toggleBranch = (branch) => setForm((f) => ({
+    ...f,
+    branch: f.branch.includes(branch) ? f.branch.filter((item) => item !== branch) : [...f.branch, branch],
+  }));
 
   const choose = (f) => {
     const msg = precheck(f); setFileErr(msg); setFile(msg ? null : f);
@@ -38,7 +42,7 @@ export default function AdminUpload() {
     if (!form.title.trim()) e.title = 'Enter a title.';
     if (!form.subjectId) e.subjectId = 'Choose a subject.';
     if (form.academicCategory === 'engineering' && !form.academicYear) e.academicYear = 'Choose an academic year.';
-    if (form.academicCategory === 'engineering' && !form.branch) e.branch = 'Choose a branch.';
+    if (form.academicCategory === 'engineering' && !form.branch.length) e.branch = 'Choose at least one branch.';
     if (form.academicCategory === 'other' && !form.standard.trim()) e.standard = 'Enter a standard or class.';
     if (form.semester && !(Number(form.semester) >= 1 && Number(form.semester) <= 12)) e.semester = 'Semester must be 1 to 12.';
     if (form.academicCategory === 'engineering' && form.semester && form.academicYear) {
@@ -56,7 +60,7 @@ export default function AdminUpload() {
     if (form.semester) fd.append('semester', form.semester);
     fd.append('academicCategory', form.academicCategory);
     if (form.academicCategory === 'engineering') {
-      fd.append('academicYear', form.academicYear); fd.append('branch', form.branch);
+      fd.append('academicYear', form.academicYear); form.branch.forEach((branch) => fd.append('branch', branch));
     } else {
       fd.append('standard', form.standard.trim());
       if (form.course.trim()) fd.append('course', form.course.trim());
@@ -110,10 +114,14 @@ export default function AdminUpload() {
         <div className="upload-column">
           <label className="field"><span>Title</span><input value={form.title} onChange={set('title')} maxLength={200} disabled={busy} aria-invalid={!!errors.title} aria-describedby={errors.title ? 'e-title' : undefined} />
             {errors.title && <span id="e-title" className="error">{errors.title}</span>}</label>
-          <label className="field"><span>Academic category</span><select value={form.academicCategory} onChange={(e) => setForm((f) => ({ ...f, academicCategory: e.target.value, academicYear: '', branch: '', standard: '', course: '', semester: '' }))} disabled={busy}><option value="engineering">Engineering</option><option value="other">Other Standards</option></select></label>
+          <label className="field"><span>Academic category</span><select value={form.academicCategory} onChange={(e) => setForm((f) => ({ ...f, academicCategory: e.target.value, academicYear: '', branch: [], standard: '', course: '', semester: '' }))} disabled={busy}><option value="engineering">Engineering</option><option value="other">Other Standards</option></select></label>
           {form.academicCategory === 'engineering' ? <div className="notes-admin-context">
             <label className="field"><span>Academic year</span><select value={form.academicYear} onChange={(e) => setForm((f) => ({ ...f, academicYear: e.target.value, semester: '' }))} disabled={busy} aria-invalid={!!errors.academicYear}><option value="">Select year…</option>{['1st Year', '2nd Year', '3rd Year', '4th Year'].map((y, i) => <option key={i} value={i + 1}>{y}</option>)}</select>{errors.academicYear && <span className="error">{errors.academicYear}</span>}</label>
-            <label className="field"><span>Branch</span><select value={form.branch} onChange={set('branch')} disabled={busy} aria-invalid={!!errors.branch}><option value="">Select branch…</option>{BRANCHES.map((b) => <option key={b}>{b}</option>)}</select>{errors.branch && <span className="error">{errors.branch}</span>}</label>
+            <fieldset className="field branch-select" aria-invalid={!!errors.branch} disabled={busy}>
+              <legend>Branches</legend>
+              <div className="branch-select-options">{BRANCHES.map((branch) => <label className="branch-select-option" key={branch}><input type="checkbox" checked={form.branch.includes(branch)} onChange={() => toggleBranch(branch)} />{branch}</label>)}</div>
+              {errors.branch && <span className="error">{errors.branch}</span>}
+            </fieldset>
           </div> : <div className="notes-admin-context">
             <label className="field"><span>Standard or class</span><input value={form.standard} onChange={set('standard')} maxLength={100} placeholder="e.g., Class 12, Diploma Year 1" disabled={busy} aria-invalid={!!errors.standard} />{errors.standard && <span className="error">{errors.standard}</span>}</label>
             <label className="field"><span>Course (optional)</span><input value={form.course} onChange={set('course')} maxLength={120} placeholder="e.g., Physics, Computer Science" disabled={busy} /></label>

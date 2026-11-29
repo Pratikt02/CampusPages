@@ -9,16 +9,19 @@ import { FileStatusBadge } from '../../../components/FileStatusBadge.jsx';
 import { Pagination } from '../../../components/Pagination.jsx';
 import { formatBytes } from '../../../components/UploadDropzone.jsx';
 
+const BRANCHES = ['CS', 'IT', 'ENTC', 'MECH', 'Civil', 'AIDS'];
+
 function EditDialog({ doc, subjects, onClose, onSaved }) {
   const { notify } = useToast();
-  const [f, setF] = useState({ title: doc.title, description: doc.description, subjectId: doc.subject?.id ?? '', semester: doc.semester ?? '', academicCategory: doc.academicCategory ?? 'legacy', academicYear: doc.academicYear ?? '', branch: doc.branch ?? '', standard: doc.standard ?? '', course: doc.course ?? '', materialType: doc.materialType ?? 'study-notes' });
+  const [f, setF] = useState({ title: doc.title, description: doc.description, subjectId: doc.subject?.id ?? '', semester: doc.semester ?? '', academicCategory: doc.academicCategory ?? 'legacy', academicYear: doc.academicYear ?? '', branch: Array.isArray(doc.branch) ? doc.branch : doc.branch ? [doc.branch] : [], standard: doc.standard ?? '', course: doc.course ?? '', materialType: doc.materialType ?? 'study-notes' });
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const toggleBranch = (branch) => setF((x) => ({ ...x, branch: x.branch.includes(branch) ? x.branch.filter((item) => item !== branch) : [...x.branch, branch] }));
   async function save(e) {
     e.preventDefault();
     if (!f.title.trim()) { setErr('Enter a title.'); return; }
     setBusy(true); setErr('');
-    try { const d = await adminApi.update(doc.id, { title: f.title, description: f.description, subjectId: f.subjectId, semester: f.semester === '' ? null : f.semester, academicCategory: f.academicCategory, academicYear: f.academicYear === '' ? null : f.academicYear, branch: f.branch || null, standard: f.standard, course: f.course, materialType: f.materialType }); notify('Changes saved.'); onSaved(d); }
+    try { const d = await adminApi.update(doc.id, { title: f.title, description: f.description, subjectId: f.subjectId, semester: f.semester === '' ? null : f.semester, academicCategory: f.academicCategory, academicYear: f.academicYear === '' ? null : f.academicYear, branch: f.branch.length ? f.branch : null, standard: f.standard, course: f.course, materialType: f.materialType }); notify('Changes saved.'); onSaved(d); }
     catch (x) { setErr(x.message); setBusy(false); }
   }
   return (
@@ -29,7 +32,10 @@ function EditDialog({ doc, subjects, onClose, onSaved }) {
         <label className="field"><span>Academic category</span><select value={f.academicCategory} onChange={set('academicCategory')}><option value="legacy">Uncategorized (legacy)</option><option value="engineering">Engineering</option><option value="other">Other Standards</option></select></label>
         {f.academicCategory === 'engineering' ? <div className="notes-admin-context">
           <label className="field"><span>Academic year</span><select value={f.academicYear} onChange={set('academicYear')}><option value="">Select year…</option>{['1st Year', '2nd Year', '3rd Year', '4th Year'].map((y, i) => <option key={i} value={i + 1}>{y}</option>)}</select></label>
-          <label className="field"><span>Branch</span><select value={f.branch} onChange={set('branch')}><option value="">Select branch…</option>{['CS', 'IT', 'ENTC', 'MECH', 'Civil', 'AIDS'].map((b) => <option key={b}>{b}</option>)}</select></label>
+          <fieldset className="field branch-select">
+            <legend>Branches</legend>
+            <div className="branch-select-options">{BRANCHES.map((branch) => <label className="branch-select-option" key={branch}><input type="checkbox" checked={f.branch.includes(branch)} onChange={() => toggleBranch(branch)} />{branch}</label>)}</div>
+          </fieldset>
         </div> : f.academicCategory === 'other' && <div className="notes-admin-context">
           <label className="field"><span>Standard or class</span><input value={f.standard} onChange={set('standard')} maxLength={100} /></label>
           <label className="field"><span>Course (optional)</span><input value={f.course} onChange={set('course')} maxLength={120} /></label>

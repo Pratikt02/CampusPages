@@ -108,4 +108,16 @@ describe('admin upload', () => {
     expect(screen.getByTestId('file-summary')).toHaveTextContent('unit1.pdf · 2 KB');
     expect(screen.getByLabelText('Title')).toHaveValue('unit1');
   });
+  it('requires at least one branch and allows selecting multiple branches', async () => {
+    at('/admin/upload');
+    await screen.findByRole('group', { name: 'Branches' });
+    await userEvent.click(screen.getByRole('button', { name: /save as draft/i }));
+    expect(await screen.findByText('Choose at least one branch.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'CS' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'IT' }));
+    await userEvent.click(screen.getByRole('button', { name: /save as draft/i }));
+    expect(screen.queryByText('Choose at least one branch.')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'CS' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'IT' })).toBeChecked();
+  });
 });

@@ -109,8 +109,10 @@ export function validateMetadata(body, { partial = false } = {}) {
     if (body.branch === '' || body.branch === null || body.branch === undefined) {
       if (has('branch')) out.branch = null;
     } else {
-      if (!ENGINEERING_BRANCHES.includes(body.branch)) throw bad('Choose a valid engineering branch.');
-      out.branch = body.branch;
+      const branches = Array.isArray(body.branch) ? body.branch : [body.branch];
+      if (!branches.length || branches.some((branch) => !ENGINEERING_BRANCHES.includes(branch)) ||
+          new Set(branches).size !== branches.length) throw bad('Choose one or more valid engineering branches.');
+      out.branch = branches;
     }
   }
   for (const field of ['standard', 'course']) {
@@ -133,7 +135,7 @@ export function validateMetadata(body, { partial = false } = {}) {
     const year = out.academicYear;
     const branch = out.branch;
     if ((!partial || category !== undefined || year !== undefined || branch !== undefined) &&
-        ((year === undefined && !partial) || (branch === undefined && !partial) || year === null || branch === null)) {
+        ((year === undefined && !partial) || (branch === undefined && !partial) || year === null || branch === null || !branch.length)) {
       throw bad('Engineering materials require an academic year and branch.');
     }
     if (out.semester && year && (out.semester < (year - 1) * 2 + 1 || out.semester > year * 2)) throw bad('Semester must match the selected academic year.');

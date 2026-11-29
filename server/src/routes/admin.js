@@ -16,8 +16,12 @@ import crypto from 'node:crypto';
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const str = (v) => (typeof v === 'string' ? v : undefined);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const branchesForKey = (branches) => {
+  const values = Array.isArray(branches) ? branches : branches ? [branches] : [];
+  return values.length === 1 ? values[0] : [...values].sort();
+};
 const duplicateKeyFor = (m) => m.academicCategory && m.academicCategory !== 'legacy'
-  ? crypto.createHash('sha256').update(JSON.stringify([String(m.subject), m.academicCategory, m.academicYear ?? null, m.branch ?? null, (m.standard ?? '').toLocaleLowerCase(), (m.course ?? '').toLocaleLowerCase(), m.semester ?? null, m.materialType ?? 'study-notes', m.title.trim().toLocaleLowerCase()])).digest('hex')
+  ? crypto.createHash('sha256').update(JSON.stringify([String(m.subject), m.academicCategory, m.academicYear ?? null, branchesForKey(m.branch), (m.standard ?? '').toLocaleLowerCase(), (m.course ?? '').toLocaleLowerCase(), m.semester ?? null, m.materialType ?? 'study-notes', m.title.trim().toLocaleLowerCase()])).digest('hex')
   : undefined;
 
 export function adminRouter(config, { storage }) {
@@ -216,7 +220,7 @@ export function adminRouter(config, { storage }) {
     if (publish !== undefined && !['true', 'false'].includes(publish)) throw httpError(400, 'VALIDATION', 'Publish must be true or false.');
     if (meta.academicCategory && meta.academicCategory !== 'legacy') {
       const scope = { subject: meta.subject, academicCategory: meta.academicCategory,
-        academicYear: meta.academicYear ?? null, branch: meta.branch ?? null,
+        academicYear: meta.academicYear ?? null, branch: meta.branch?.length ? { $in: meta.branch } : null,
         standard: meta.standard ?? null, course: meta.course ?? null,
         semester: meta.semester ?? null, materialType: meta.materialType ?? 'study-notes', title: { $regex: `^${esc(meta.title)}$`, $options: 'i' } };
       if (await Document.exists(scope)) throw httpError(409, 'DUPLICATE', 'A material with this title already exists in that course and semester.');

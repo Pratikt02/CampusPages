@@ -13,7 +13,7 @@ const schema = new mongoose.Schema({
   semester: { type: Number, min: 1, max: 12, default: null },
   academicCategory: { type: String, enum: ACADEMIC_CATEGORIES, default: 'legacy', index: true },
   academicYear: { type: Number, min: 1, max: 4, default: null },
-  branch: { type: String, enum: ENGINEERING_BRANCHES, default: null },
+  branch: { type: [String], enum: ENGINEERING_BRANCHES, default: null },
   standard: { type: String, trim: true, maxlength: 100, default: null },
   course: { type: String, trim: true, maxlength: 120, default: null },
   materialType: { type: String, enum: MATERIAL_TYPES, default: 'study-notes' },

@@ -15,8 +15,9 @@ export function DocumentCard({ doc, headingLevel = 2 }) {
     'study-notes': 'Study Notes', 'previous-year-question-paper': 'Previous-Year Paper',
     'practical-file': 'Practical File', 'lab-manual': 'Lab Manual', syllabus: 'Syllabus',
   }[doc.materialType];
+  const branches = Array.isArray(doc.branch) ? doc.branch.join(', ') : doc.branch;
   const academic = doc.academicCategory === 'engineering' && doc.academicYear
-    ? `${doc.academicYear}${doc.academicYear === 1 ? 'st' : doc.academicYear === 2 ? 'nd' : doc.academicYear === 3 ? 'rd' : 'th'} Year${doc.branch ? ` · ${doc.branch}` : ''}`
+    ? `${doc.academicYear}${doc.academicYear === 1 ? 'st' : doc.academicYear === 2 ? 'nd' : doc.academicYear === 3 ? 'rd' : 'th'} Year${branches ? ` · ${branches}` : ''}`
     : doc.academicCategory === 'other' ? [doc.standard, doc.course].filter(Boolean).join(' · ') : null;
 
   return (
