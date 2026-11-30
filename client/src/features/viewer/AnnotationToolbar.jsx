@@ -5,7 +5,6 @@ const tools = [
   { value: 'pan', label: 'Pan', Icon: MousePointer2 },
   { value: 'pencil', label: 'Pencil', Icon: Pencil },
   { value: 'highlighter', label: 'Highlighter', Icon: Highlighter },
-  { value: 'tick', label: 'Tick mark', Icon: Check },
 ];
 
 const RETURN_ANIMATION_MS = 1060;
