@@ -114,25 +114,31 @@ export function AnnotationToolbar({ tool, setTool, color, setColor, strokeWidth,
   return (
     <div className="annotation-toolbar" role="toolbar" aria-label="Annotation tools">
       <div className="annotation-tool-buttons">
-        {tools.map(({ value, label, Icon }) => (
-          <button key={value} type="button" className={`btn icon-btn${tool === value ? ' annotation-tool-active' : ''}`}
-            aria-label={label} aria-pressed={tool === value} onClick={() => setTool(value)} disabled={status === 'loading' || status === 'error'}>
-            <Icon size={18} aria-hidden="true" />
+        <div className="annotation-tool-group annotation-mode-group" role="group" aria-label="Drawing tools">
+          {tools.map(({ value, label, Icon }) => (
+            <button key={value} type="button" className={`btn icon-btn${tool === value ? ' annotation-tool-active' : ''}`}
+              aria-label={label} aria-pressed={tool === value} onClick={() => setTool(value)} disabled={status === 'loading' || status === 'error'}>
+              <Icon size={18} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        <div className="annotation-tool-group annotation-style-group" role="group" aria-label="Ink style">
+          <div className="annotation-setting"><span>Color</span> <button ref={colorButton} type="button" className="annotation-color-trigger"
+            aria-label="Color picker" aria-haspopup="dialog" aria-expanded={!!bucket && !bucket.exiting}
+            onPointerDown={(event) => event.stopPropagation()} onClick={toggleBucket}>
+            <span className="annotation-color-chip" style={{ backgroundColor: color }} aria-hidden="true" />
+          </button></div>
+          <label className="annotation-setting">Width <input type="range" aria-label="Stroke width" min="0.002" max="0.02" step="0.002" value={strokeWidth}
+            onChange={(event) => setStrokeWidth(Number(event.target.value))} /></label>
+        </div>
+        <div className="annotation-tool-group annotation-history-group" role="group" aria-label="Annotation history">
+          <button type="button" className="btn icon-btn" aria-label="Undo annotation" onClick={onUndo} disabled={!strokes.length}>
+            <Undo2 size={18} aria-hidden="true" />
           </button>
-        ))}
-        <div className="annotation-setting"><span>Color</span> <button ref={colorButton} type="button" className="annotation-color-trigger"
-          aria-label="Color picker" aria-haspopup="dialog" aria-expanded={!!bucket && !bucket.exiting}
-          onPointerDown={(event) => event.stopPropagation()} onClick={toggleBucket}>
-          <span className="annotation-color-chip" style={{ backgroundColor: color }} aria-hidden="true" />
-        </button></div>
-        <label className="annotation-setting">Width <input type="range" aria-label="Stroke width" min="0.002" max="0.02" step="0.002" value={strokeWidth}
-          onChange={(event) => setStrokeWidth(Number(event.target.value))} /></label>
-        <button type="button" className="btn icon-btn" aria-label="Undo annotation" onClick={onUndo} disabled={!strokes.length}>
-          <Undo2 size={18} aria-hidden="true" />
-        </button>
-        <button type="button" className="btn icon-btn" aria-label="Clear page annotations" onClick={onClear} disabled={!strokes.length}>
-          <Trash2 size={18} aria-hidden="true" />
-        </button>
+          <button type="button" className="btn icon-btn" aria-label="Clear page annotations" onClick={onClear} disabled={!strokes.length}>
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <span className={`annotation-status${status === 'error' ? ' annotation-status--error' : ''}`} role="status">{statusText}</span>
       <div ref={safeAreaProbe} className="paint-picker-safe-area" aria-hidden="true" />

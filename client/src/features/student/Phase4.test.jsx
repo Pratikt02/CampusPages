@@ -14,7 +14,12 @@ const PAGE = (items, over = {}) => ({ items, page: 1, limit: 12, total: items.le
 let routes;
 const guest = () => json(401, { error: { code: 'UNAUTHENTICATED', message: 'Please sign in.' } });
 beforeEach(() => {
-  routes = { 'GET /api/auth/me': guest, 'GET /api/public/subjects': () => json(200, { items: [SUBJECT] }) };
+  routes = {
+    'GET /api/auth/me': guest,
+    'GET /api/public/subjects': () => json(200, { items: [SUBJECT] }),
+    'GET /api/study/progress': () => json(200, { items: [] }),
+    'GET /api/study/reminders': () => json(200, { items: [] }),
+  };
   // Routes match on method + path; query strings are ignored for lookup and inspected via fetch.mock.calls.
   globalThis.fetch = vi.fn((url, o = {}) => { const h = routes[`${o.method ?? 'GET'} ${url.split('?')[0]}`]; return h ? h(o) : json(404, { error: { code: 'NOT_FOUND', message: 'Not found.' } }); });
   document.documentElement.dataset.theme = 'light';
@@ -127,6 +132,35 @@ describe('public subjects and Login Required modal (guest)', () => {
 
 describe('student dashboard and catalogue', () => {
   beforeEach(() => { routes['GET /api/auth/me'] = () => json(200, { user: STUDENT, csrfToken: 't' }); });
+
+  it('shows due reminders as browser notifications and marks them delivered', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'Notification');
+    const notifications = [];
+    class TestNotification {
+      static permission = 'granted';
+      constructor(title, options) { notifications.push({ title, options }); }
+    }
+    Object.defineProperty(window, 'Notification', { configurable: true, value: TestNotification });
+    routes['GET /api/study/reminders'] = () => json(200, {
+      items: [{ id: 'r1', title: 'Review process scheduling', dueAt: new Date(Date.now() - 1000).toISOString(), notifiedAt: null, document: null }],
+    });
+    routes['POST /api/study/reminders/r1/delivered'] = () => json(200, { delivered: true });
+
+    try {
+      at('/');
+      await waitFor(() => expect(notifications).toHaveLength(1));
+      expect(await screen.findByText('Study reminder due')).toBeInTheDocument();
+      expect(screen.getByText('Review process scheduling')).toBeInTheDocument();
+      expect(notifications[0]).toMatchObject({
+        title: 'Review process scheduling',
+        options: { body: 'Your study reminder is due.', tag: 'campuspages-reminder-r1' },
+      });
+      expect(fetch).toHaveBeenCalledWith('/api/study/reminders/r1/delivered', expect.objectContaining({ method: 'POST' }));
+    } finally {
+      if (descriptor) Object.defineProperty(window, 'Notification', descriptor);
+      else delete window.Notification;
+    }
+  });
 
   it('renders document cards with type indicator text, metadata, and a link to the detail page', async () => {
     routes['GET /api/documents'] = () => json(200, PAGE([DOC]));

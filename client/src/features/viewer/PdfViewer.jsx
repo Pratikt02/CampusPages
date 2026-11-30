@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2, MoveHorizontal, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Maximize2, Minimize2, Moon, MoveHorizontal, RefreshCw, Search, Sun, ZoomIn, ZoomOut } from 'lucide-react';
 import { openPdf, isRenderCancelled } from './pdfjs.js';
 import { AnnotationLayer } from './AnnotationLayer.jsx';
 import { AnnotationToolbar } from './AnnotationToolbar.jsx';
 import { ZoomMagnifierOverlay } from './ZoomMagnifierOverlay.jsx';
 import { clamp, contentUrl, fitPageScale, fitWidthScale, nextZoom, outputScaleFor } from './viewMath.js';
+import { searchPdf } from './pdfSearch.js';
+import { studyApi } from '../../api/study.js';
 import { notifyUnauthorized } from '../../api/client.js';
 
 const errorText = (e) => (e?.status === 401 ? 'Your session has expired. Please sign in again.'
   : e?.status === 404 ? 'This document is no longer available.' : 'The document could not be loaded.');
 
 // One page: a placeholder of the right size until it is near the viewport, then a canvas. Far-away pages release their canvas.
-function PdfPage({ pdf, pageNumber, scale, outputDpr, base, root, registerEl, annotations, tool, color, strokeWidth, savePage }) {
+function PdfPage({ pdf, pageNumber, scale, outputDpr, base, root, registerEl, annotations, tool, color, strokeWidth, savePage, pageTheme, searchMatches, activeSearchIndex }) {
   const ref = useRef(null); const canvas = useRef(null);
   const [near, setNear] = useState(false);
   const [dims, setDims] = useState(base);
@@ -48,8 +50,12 @@ function PdfPage({ pdf, pageNumber, scale, outputDpr, base, root, registerEl, an
 
   const w = dims.w * scale; const h = dims.h * scale;
   return (
-    <div ref={ref} className="pdf-page" data-page={pageNumber} style={{ position: 'relative', width: w, height: h }} aria-busy={near && !rendered && !failed}>
+    <div ref={ref} className="pdf-page" data-page={pageNumber} data-page-theme={pageTheme} style={{ position: 'relative', width: w, height: h }} aria-busy={near && !rendered && !failed}>
       <canvas ref={canvas} style={{ width: w, height: h }} role="img" aria-label={`Page ${pageNumber}`} />
+      {searchMatches.filter((match) => match.page === pageNumber).flatMap((match) => match.rectangles.map((rect, index) => (
+        <span key={`${match.index}-${index}`} className={`pdf-search-highlight${match.index === activeSearchIndex ? ' is-active' : ''}`}
+          style={{ left: rect.left * scale, top: rect.top * scale, width: rect.width * scale, height: rect.height * scale }} />
+      )))}
       {!rendered && <div className="pdf-page-status muted" role={failed ? 'alert' : undefined}>{failed ? `Page ${pageNumber} could not be displayed.` : `Loading page ${pageNumber}…`}</div>}
       <AnnotationLayer page={pageNumber} width={dims.w} height={dims.h} strokes={annotations.pages[pageNumber] ?? []}
         tool={tool} color={color} strokeWidth={strokeWidth} onSave={savePage} disabled={annotations.status === 'loading' || annotations.status === 'error'} />
@@ -61,6 +67,23 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState('page'); const [custom, setCustom] = useState(1);
+  const [pageTheme, setPageTheme] = useState('white');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchMatches, setSearchMatches] = useState([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchHasText, setSearchHasText] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [searchProgress, setSearchProgress] = useState({ page: 0, total: 0 });
+  const [searchError, setSearchError] = useState('');
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
+  const [reading, setReading] = useState(null);
+  const [bookmarks, setBookmarks] = useState([]);
+  const [readingError, setReadingError] = useState('');
+  const [readingLoaded, setReadingLoaded] = useState(false);
+  const [readingDocId, setReadingDocId] = useState('');
+  const resumedDocument = useRef('');
   const [isMinimized, setIsMinimized] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [outputDpr, setOutputDpr] = useState(() => (window.devicePixelRatio || 1) * (window.visualViewport?.scale || 1));
@@ -88,6 +111,32 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
     })();
     return () => { cancelled = true; task?.destroy?.(); };
   }, [docId, attempt, fileSize]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    resumedDocument.current = '';
+    setReadingDocId('');
+    setReadingLoaded(false);
+    setReadingError('');
+    setReading(null);
+    setBookmarks([]);
+    setCurrent(1);
+    setPageInput('1');
+    studyApi.reading(docId, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setReading(result);
+      setBookmarks(result.bookmarks);
+      setReadingDocId(docId);
+      setReadingLoaded(true);
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      setReadingError(error.message);
+      setReading({ page: 1 });
+      setReadingDocId(docId);
+      setReadingLoaded(true);
+    });
+    return () => controller.abort();
+  }, [docId]);
 
   useEffect(() => {
     const el = scroller.current; if (!el) return undefined;
@@ -123,6 +172,80 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
     if (el && scroller.current) scroller.current.scrollTop = el.offsetTop - 8;
     setCurrent(t); setPageInput(String(t));
   };
+  useEffect(() => {
+    if (state.status !== 'ready' || !readingLoaded || readingDocId !== docId || resumedDocument.current === docId) return;
+    resumedDocument.current = docId;
+    goTo(reading?.page ?? 1);
+  }, [state.status, readingLoaded, readingDocId, reading?.page, docId]);
+
+  useEffect(() => {
+    if (state.status !== 'ready' || !searchQuery) {
+      setSearchMatches([]);
+      setSearchTotal(0);
+      setSearchHasText(true);
+      setSearchError('');
+      setSearching(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    setSearchError('');
+    setSearchMatches([]);
+    setSearchTotal(0);
+    setActiveSearchIndex(0);
+    searchPdf(state.pdf, searchQuery, {
+      signal: controller.signal,
+      onProgress: (page, total) => setSearchProgress({ page, total }),
+    }).then((result) => {
+      if (controller.signal.aborted) return;
+      setSearchMatches(result.matches);
+      setSearchTotal(result.total);
+      setSearchHasText(result.hasText);
+      if (result.matches.length) goTo(result.matches[0].page);
+    }).catch((error) => {
+      if (!controller.signal.aborted) {
+        setSearchError(error instanceof Error && error.message ? error.message : 'Couldn’t search this document. Try again.');
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setSearching(false);
+    });
+    return () => controller.abort();
+  }, [state.status, state.pdf, searchQuery]);
+
+  useEffect(() => {
+    if (state.status !== 'ready' || !readingLoaded || readingDocId !== docId || resumedDocument.current !== docId) return undefined;
+    const timer = setTimeout(() => {
+      studyApi.saveProgress(docId, current).then(() => setReadingError('')).catch((error) => setReadingError(error.message));
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [state.status, readingLoaded, readingDocId, docId, current]);
+
+  const toggleCurrentBookmark = async () => {
+    const existing = bookmarks.find((bookmark) => bookmark.page === current);
+    try {
+      if (existing) {
+        await studyApi.removeBookmark(docId, current);
+        setBookmarks((items) => items.filter((bookmark) => bookmark.page !== current));
+      } else {
+        const { bookmark } = await studyApi.addBookmark(docId, current);
+        setBookmarks((items) => [...items.filter((item) => item.page !== current), bookmark].sort((a, b) => a.page - b.page));
+      }
+      setReadingError('');
+    } catch (error) {
+      setReadingError(error.message);
+    }
+  };
+  const activateSearchResult = (index) => {
+    const target = searchMatches[index];
+    if (!target) return;
+    setActiveSearchIndex(index);
+    goTo(target.page);
+  };
+  const moveSearchResult = (direction) => {
+    if (!searchMatches.length) return;
+    activateSearchResult((activeSearchIndex + direction + searchMatches.length) % searchMatches.length);
+  };
+  const isCurrentBookmarked = bookmarks.some((bookmark) => bookmark.page === current);
   const onScroll = () => {
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => {
@@ -151,7 +274,7 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
       aria-label={`Reader: ${title}`}
     >
       <div className="viewer-toolbar" role="toolbar" aria-label="Document controls">
-        <div className="tool-group">
+        <div className="viewer-control-group viewer-page-controls" role="group" aria-label="Page navigation">
           <button type="button" className="btn icon-btn" aria-label="Previous page" onClick={() => goTo(current - 1)} disabled={current <= 1}><ChevronLeft size={20} aria-hidden="true" /></button>
           <form onSubmit={(e) => { e.preventDefault(); goTo(Number(pageInput)); }} className="page-form">
             <label htmlFor="page-input" className="visually-hidden">Page number</label>
@@ -160,24 +283,78 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
           </form>
           <button type="button" className="btn icon-btn" aria-label="Next page" onClick={() => goTo(current + 1)} disabled={current >= total}><ChevronRight size={20} aria-hidden="true" /></button>
         </div>
-        <div className="tool-group">
-          <button type="button" className="btn icon-btn" aria-label="Zoom out" onClick={() => { zoom(-1); triggerZoomPulse('out'); }} disabled={scale <= 0.25 + 0.001}><ZoomOut size={20} aria-hidden="true" /></button>
-          <output className="zoom-label" aria-label="Zoom level">{Math.round(scale * 100)}%</output>
-          <button type="button" className="btn icon-btn" aria-label="Zoom in" onClick={() => { zoom(+1); triggerZoomPulse('in'); }} disabled={scale >= 4 - 0.001}><ZoomIn size={20} aria-hidden="true" /></button>
-          <button type="button" className="btn icon-btn" aria-label="Fit to width" aria-pressed={mode === 'width'} onClick={() => setMode('width')}><MoveHorizontal size={20} aria-hidden="true" /></button>
-          <button type="button" className="btn icon-btn" aria-label="Fit to page" aria-pressed={mode === 'page'} onClick={() => setMode('page')}><Maximize2 size={20} aria-hidden="true" /></button>
-          <button
-            type="button"
-            className="btn icon-btn"
-            aria-label={isMinimized ? 'Restore PDF viewer' : 'Minimize PDF viewer'}
-            aria-pressed={isMinimized}
-            title={isMinimized ? 'Restore viewer' : 'Minimize viewer'}
-            onClick={() => setIsMinimized((value) => !value)}
-          >
-            {isMinimized ? <Maximize2 size={20} aria-hidden="true" /> : <Minimize2 size={20} aria-hidden="true" />}
-          </button>
+        <div className="viewer-controls-right">
+          <div className="viewer-control-group viewer-zoom-controls" role="group" aria-label="Zoom and fit">
+            <button type="button" className="btn icon-btn" aria-label="Zoom out" onClick={() => { zoom(-1); triggerZoomPulse('out'); }} disabled={scale <= 0.25 + 0.001}><ZoomOut size={20} aria-hidden="true" /></button>
+            <output className="zoom-label" aria-label="Zoom level">{Math.round(scale * 100)}%</output>
+            <button type="button" className="btn icon-btn" aria-label="Zoom in" onClick={() => { zoom(+1); triggerZoomPulse('in'); }} disabled={scale >= 4 - 0.001}><ZoomIn size={20} aria-hidden="true" /></button>
+            <button type="button" className="btn icon-btn" aria-label="Fit to width" aria-pressed={mode === 'width'} onClick={() => setMode('width')}><MoveHorizontal size={20} aria-hidden="true" /></button>
+            <button type="button" className="btn icon-btn" aria-label="Fit to page" aria-pressed={mode === 'page'} onClick={() => setMode('page')}><Maximize2 size={20} aria-hidden="true" /></button>
+          </div>
+          <div className="viewer-control-group viewer-reading-controls" role="group" aria-label="Search and bookmarks">
+            <button type="button" className="btn icon-btn" aria-label={searchOpen ? 'Close PDF search' : 'Search inside PDF'}
+              aria-pressed={searchOpen} title="Search inside PDF" onClick={() => setSearchOpen((open) => !open)}><Search size={20} aria-hidden="true" /></button>
+            <button type="button" className={`btn icon-btn${isCurrentBookmarked ? ' page-theme-active' : ''}`}
+              aria-label={isCurrentBookmarked ? `Remove bookmark from page ${current}` : `Bookmark page ${current}`}
+              aria-pressed={isCurrentBookmarked} title={isCurrentBookmarked ? 'Remove page bookmark' : 'Bookmark current page'}
+              onClick={toggleCurrentBookmark}>{isCurrentBookmarked ? <BookmarkCheck size={20} aria-hidden="true" /> : <Bookmark size={20} aria-hidden="true" />}</button>
+            <select className="bookmark-select" aria-label="Go to bookmarked page" value="" disabled={!bookmarks.length}
+              onChange={(event) => { if (event.target.value) goTo(Number(event.target.value)); }}>
+              <option value="">Bookmarks ({bookmarks.length})</option>
+              {bookmarks.map((bookmark) => <option key={bookmark.page} value={bookmark.page}>
+                Page {bookmark.page}{bookmark.label ? ` · ${bookmark.label}` : ''}
+              </option>)}
+            </select>
+          </div>
+          <div className="viewer-control-group viewer-appearance-controls" role="group" aria-label="Page appearance and viewer size">
+            <div className="page-theme-control" role="group" aria-label="PDF page theme">
+            <button type="button" className={`btn icon-btn${pageTheme === 'white' ? ' page-theme-active' : ''}`} aria-label="Use white page theme"
+              aria-pressed={pageTheme === 'white'} title="White page theme" onClick={() => setPageTheme('white')}><Sun size={20} aria-hidden="true" /></button>
+            <button type="button" className={`btn icon-btn${pageTheme === 'black' ? ' page-theme-active' : ''}`} aria-label="Use black page theme"
+              aria-pressed={pageTheme === 'black'} title="Black page theme" onClick={() => setPageTheme('black')}><Moon size={20} aria-hidden="true" /></button>
+            </div>
+            <button
+              type="button"
+              className="btn icon-btn"
+              aria-label={isMinimized ? 'Restore PDF viewer' : 'Minimize PDF viewer'}
+              aria-pressed={isMinimized}
+              title={isMinimized ? 'Restore viewer' : 'Minimize viewer'}
+              onClick={() => setIsMinimized((value) => !value)}
+            >
+              {isMinimized ? <Maximize2 size={20} aria-hidden="true" /> : <Minimize2 size={20} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
       </div>
+      {searchOpen && <div className="pdf-search-panel">
+        <form className="pdf-search-form" onSubmit={(event) => { event.preventDefault(); setSearchQuery(searchTerm.trim()); }}>
+          <label className="visually-hidden" htmlFor="pdf-search-input">Search text in this PDF</label>
+          <input id="pdf-search-input" type="search" maxLength={100} value={searchTerm} placeholder="Find text in this PDF" onChange={(event) => setSearchTerm(event.target.value)} />
+          <button className="btn btn-primary btn-small" type="submit" disabled={!searchTerm.trim() || searching}>Find</button>
+          {searchQuery && <button className="btn btn-small" type="button" onClick={() => { setSearchTerm(''); setSearchQuery(''); }}>Clear</button>}
+        </form>
+        <div className="pdf-search-output">
+          {searching && <span role="status">Searching page {searchProgress.page} of {searchProgress.total}…</span>}
+          {searchError && <span role="alert">{searchError}</span>}
+          {!searching && !searchError && searchQuery && !searchTotal && <span role="status">
+            {searchHasText ? `No matches for “${searchQuery}”.` : 'This PDF has no searchable text; it may be a scanned document.'}
+          </span>}
+          {!searching && searchTotal > 0 && <>
+            <span role="status">Result {activeSearchIndex + 1} of {searchTotal}{searchTotal > searchMatches.length ? ` · showing first ${searchMatches.length}` : ''}</span>
+            <div className="pdf-search-result-controls">
+              <button type="button" className="btn btn-small" onClick={() => moveSearchResult(-1)} aria-label="Previous search result">Previous</button>
+              <button type="button" className="btn btn-small" onClick={() => moveSearchResult(1)} aria-label="Next search result">Next</button>
+            </div>
+            <ol className="pdf-search-results">
+              {searchMatches.slice(0, 20).map((match, index) => <li key={`${match.page}-${index}`}>
+                <button type="button" className="pdf-search-result" aria-current={index === activeSearchIndex ? 'true' : undefined}
+                  onClick={() => activateSearchResult(index)}><strong>Page {match.page}</strong><span>{match.snippet}</span></button>
+              </li>)}
+            </ol>
+          </>}
+        </div>
+      </div>}
+      {readingError && <p className="pdf-reader-error" role="status">{readingError}</p>}
       <AnnotationToolbar tool={tool} setTool={setTool} color={color} setColor={setColor} strokeWidth={strokeWidth} setStrokeWidth={setStrokeWidth}
         strokes={annotations.pages[current] ?? []} onUndo={() => annotations.savePage(current, (annotations.pages[current] ?? []).slice(0, -1))}
         onClear={() => annotations.savePage(current, [])} status={annotations.status} />
@@ -187,7 +364,8 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
         <div className="pdf-pages">
           {Array.from({ length: total }, (_, i) => (
             <PdfPage key={i + 1} pdf={state.pdf} pageNumber={i + 1} scale={scale} outputDpr={outputDpr} base={state.base} root={scroller} registerEl={registerEl}
-              annotations={annotations} tool={tool} color={color} strokeWidth={strokeWidth} savePage={annotations.savePage} />
+              annotations={annotations} tool={tool} color={color} strokeWidth={strokeWidth} savePage={annotations.savePage} pageTheme={pageTheme}
+              searchMatches={searchMatches} activeSearchIndex={activeSearchIndex} />
           ))}
         </div>
       </div>

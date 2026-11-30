@@ -7,9 +7,11 @@ import RegisterPage from './pages/RegisterPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import UnauthorizedPage from './pages/UnauthorizedPage.jsx';
 import SubjectDetailPage from './pages/SubjectDetailPage.jsx';
-import StudentLayout from './features/student/StudentLayout.jsx';
+import StudentLayout, { BrowserReminderScheduler } from './features/student/StudentLayout.jsx';
 import StudentDashboard from './features/student/StudentDashboard.jsx';
 import NotesLibrary from './features/student/NotesLibrary.jsx';
+import StudyListsPage from './features/student/StudyListsPage.jsx';
+import RemindersPage from './features/student/RemindersPage.jsx';
 import ViewerPage from './features/viewer/ViewerPage.jsx';
 import AdminLayout from './features/admin/AdminLayout.jsx';
 import AdminDashboard from './features/admin/pages/AdminDashboard.jsx';
@@ -26,6 +28,7 @@ export default function App() {
   return (
     <>
       <Seo />
+      <BrowserReminderScheduler />
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
@@ -41,6 +44,8 @@ export default function App() {
         <Route path="app" element={<StudentLayout />}>
           <Route index element={<StudentDashboard />} />
           <Route path="notes" element={<NotesLibrary />} />
+          <Route path="study-lists" element={<StudyListsPage />} />
+          <Route path="reminders" element={<RemindersPage />} />
         </Route>
         <Route path="app/documents/:id" element={<ViewerPage />} />
         <Route element={<RoleGuard role="admin" />}>

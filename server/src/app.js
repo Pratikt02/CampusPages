@@ -9,6 +9,7 @@ import { authRouter } from './routes/auth.js';
 import { originCheck } from './middleware/auth.js';
 import { publicRouter } from './routes/public.js';
 import { documentsRouter } from './routes/documents.js';
+import { studyRouter } from './routes/study.js';
 import { adminRouter } from './routes/admin.js';
 import { createStorage } from './storage/index.js';
 import rateLimit from 'express-rate-limit';
@@ -42,6 +43,7 @@ export function createApp(config, { storage = createStorage(config) } = {}) {
   app.use('/api/auth', authRouter(config));
   app.use('/api/public', publicRouter(config));
   app.use('/api/documents', documentsRouter(config, { storage }));
+  app.use('/api/study', studyRouter(config));
   app.use('/api/admin', adminRouter(config, { storage }));
   app.use('/api', notFound);
   if (config.serveClient) {

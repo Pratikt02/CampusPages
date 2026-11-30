@@ -4,8 +4,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('./pdfjs.js', () => ({ openPdf: vi.fn(), isRenderCancelled: (e) => e?.name === 'RenderingCancelledException' }));
 vi.mock('../../api/client.js', async (orig) => ({ ...(await orig()), notifyUnauthorized: vi.fn() }));
+vi.mock('../../api/study.js', () => ({
+  studyApi: {
+    reading: vi.fn(),
+    saveProgress: vi.fn(),
+    addBookmark: vi.fn(),
+    removeBookmark: vi.fn(),
+  },
+}));
 const { openPdf } = await import('./pdfjs.js');
 const { notifyUnauthorized } = await import('../../api/client.js');
+const { studyApi } = await import('../../api/study.js');
 const { default: PdfViewer } = await import('./PdfViewer.jsx');
 
 let renders; let destroy;
@@ -21,6 +30,10 @@ const ready = () => screen.findByRole('toolbar', { name: /document controls/i })
 
 beforeEach(() => {
   renders = []; openPdf.mockReset(); notifyUnauthorized.mockReset();
+  studyApi.reading.mockResolvedValue({ page: 1, bookmarks: [] });
+  studyApi.saveProgress.mockResolvedValue({ page: 1 });
+  studyApi.addBookmark.mockResolvedValue({ bookmark: { page: 1, label: '', createdAt: '2026-01-01T00:00:00Z' } });
+  studyApi.removeBookmark.mockResolvedValue(undefined);
   globalThis.__viewport = { width: 800, height: 600 };
   Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 1 });
 });
@@ -28,6 +41,7 @@ beforeEach(() => {
 describe('PdfViewer', () => {
   it('keeps zoom steps intact and restarts the centered magnifier on rapid zoom clicks', async () => {
     load(3); mount(); await ready();
+    await waitFor(() => expect(screen.getByLabelText('Zoom level')).toHaveTextContent('71%'));
     const scrollViewport = document.querySelector('.viewer-scroll');
     vi.spyOn(scrollViewport, 'getBoundingClientRect').mockReturnValue({
       left: 20, top: 100, right: 720, bottom: 600, width: 700, height: 500,
@@ -78,6 +92,74 @@ describe('PdfViewer', () => {
     expect(screen.queryByRole('button', { name: /download|print|save/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /download|print/i })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: /reader: os notes/i })).toBeInTheDocument();
+  });
+  it('switches every PDF page between white and black themes', async () => {
+    load(3); mount(); await ready();
+    const pages = [...document.querySelectorAll('.pdf-page')];
+    expect(pages).toHaveLength(3);
+    expect(pages.every((page) => page.dataset.pageTheme === 'white')).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use black page theme' }));
+    expect(pages.every((page) => page.dataset.pageTheme === 'black')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Use black page theme' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use white page theme' }));
+    expect(pages.every((page) => page.dataset.pageTheme === 'white')).toBe(true);
+  });
+  it('resumes the saved page and adds a page bookmark', async () => {
+    studyApi.reading.mockResolvedValue({
+      page: 3,
+      bookmarks: [{ page: 2, label: 'Review', createdAt: '2026-01-01T00:00:00Z' }],
+    });
+    studyApi.addBookmark.mockResolvedValue({ bookmark: { page: 3, label: '', createdAt: '2026-01-02T00:00:00Z' } });
+    load(5); mount(); await ready();
+    await waitFor(() => expect(screen.getByLabelText('Page number')).toHaveValue('3'));
+    expect(screen.getByRole('option', { name: 'Page 2 · Review' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bookmark page 3' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove bookmark from page 3' })).toBeInTheDocument());
+    expect(studyApi.addBookmark).toHaveBeenCalledWith('d1', 3);
+  });
+  it('searches extracted PDF text, jumps to a result, and highlights its text', async () => {
+    const pdf = load(3);
+    pdf.getPage.mockImplementation(async (pageNumber) => ({
+      getViewport: ({ scale }) => ({
+        width: 600 * scale,
+        height: 800 * scale,
+        transform: [1, 0, 0, -1, 0, 800],
+      }),
+      getTextContent: async () => ({
+        items: pageNumber === 2 ? [
+          { str: 'Sustainable  ', width: 96, height: 10, transform: [1, 0, 0, 10, 10, 20] },
+          { str: 'Development', width: 88, height: 10, transform: [1, 0, 0, 10, 110, 20] },
+        ] : [],
+      }),
+      render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+      cleanup: vi.fn(),
+    }));
+    mount(); await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'Search inside PDF' }));
+    await userEvent.type(screen.getByLabelText('Search text in this PDF'), 'sustainable development');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+
+    expect(await screen.findByText('Result 1 of 1')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Page number')).toHaveValue('2');
+    expect(document.querySelectorAll('.pdf-search-highlight.is-active')).toHaveLength(2);
+  });
+  it('shows the PDF.js extraction error and failing page instead of masking it', async () => {
+    const pdf = load(2);
+    pdf.getPage.mockImplementation(async () => ({
+      getViewport: ({ scale }) => ({ width: 600 * scale, height: 800 * scale, transform: [1, 0, 0, -1, 0, 800] }),
+      getTextContent: async () => { throw new Error('font data is unavailable'); },
+      render: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+      cleanup: vi.fn(),
+    }));
+    mount(); await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'Search inside PDF' }));
+    await userEvent.type(screen.getByLabelText('Search text in this PDF'), 'topic');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not extract text from PDF page 1: font data is unavailable');
   });
   it('renders pages lazily: only pages near the viewport are drawn, even for a long document', async () => {
     const pdf = load(200); mount(); await ready();

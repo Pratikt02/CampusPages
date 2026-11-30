@@ -8,6 +8,8 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { DocumentCard } from '../../components/DocumentCard.jsx';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/StateViews.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
+import { studyApi } from '../../api/study.js';
+import { Link } from 'react-router-dom';
 
 export default function StudentDashboard() {
   const { user } = useAuth();
@@ -35,6 +37,7 @@ export default function StudentDashboard() {
 
   const subjects = useAsync((s) => publicApi.subjects(s), []);
   const docs = useAsync((s) => docsApi.list({ q: urlQ, subject, fileType: type, page: String(page), limit: '12' }, s), [urlQ, subject, type, page]);
+  const progress = useAsync((s) => studyApi.progress(s), []);
   const items = docs.data?.items ?? [];
   const filtered = urlQ || subject || type;
   const summaryCards = [
@@ -61,6 +64,14 @@ export default function StudentDashboard() {
           ))}
         </div>
       </header>
+
+      {progress.error && <ErrorState message={progress.error.message} onRetry={progress.reload} />}
+      {!!progress.data?.items.length && <section className="card continue-reading" aria-labelledby="continue-reading-heading">
+        <div className="section-header-row"><div><span className="eyebrow">Pick up where you left off</span><h2 id="continue-reading-heading">Continue reading</h2></div></div>
+        <ul>{progress.data.items.slice(0, 4).map(({ document, page, updatedAt }) => <li key={document.id}>
+          <Link to={`/app/documents/${document.id}`}><span><strong>{document.title}</strong><small>{document.subject?.name ?? 'Study material'} · Page {page} · {new Date(updatedAt).toLocaleDateString()}</small></span><span aria-hidden="true">→</span></Link>
+        </li>)}</ul>
+      </section>}
 
       <div className="card resource-toolbar">
         <div className="resource-toolbar-head">
