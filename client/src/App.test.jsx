@@ -27,6 +27,16 @@ describe('public shell (guest)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('CampusPages');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('The digital reading room built for students.');
   });
+  it('uses the clickable logo image for shared branding', () => {
+    renderAt('/');
+    const logos = screen.getAllByRole('link', { name: 'CampusPages home' });
+    expect(logos.length).toBeGreaterThan(0);
+    for (const logo of logos) {
+      expect(logo).toHaveAttribute('href', '/');
+      expect(logo.querySelector('img')).toHaveAttribute('src', '/images/logo-mark.png');
+      expect(logo).toHaveTextContent('CampusPages');
+    }
+  });
   it('toggles theme', async () => {
     renderAt('/');
     await userEvent.click(screen.getByRole('button', { name: /switch to dark theme/i }));

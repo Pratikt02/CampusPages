@@ -25,7 +25,7 @@ export default function AdminLayout() {
       <a className="skip" href="#main">Skip to content</a>
       <div className="admin">
         <aside className={`sidebar${open ? ' open' : ''}`} id="admin-sidebar" aria-label="Admin">
-          <div className="sidebar-brand"><BrandLogo to="/admin" /></div>
+          <div className="sidebar-brand"><BrandLogo /></div>
           <nav aria-label="Admin navigation"><ul>
             {NAV.map(([to, label, Icon, end]) => (
               <li key={to}><NavLink to={to} end={end} className="side-link"><Icon size={20} aria-hidden="true" />{label}</NavLink></li>

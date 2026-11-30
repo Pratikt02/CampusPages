@@ -102,7 +102,7 @@ export default function ViewerPage() {
       <header className="viewer-header">
         <Link to="/app" className="btn" aria-label="Back to library"><ArrowLeft size={18} aria-hidden="true" /><span className="back-label">Library</span></Link>
         <h1 className="viewer-title">{data?.title ?? 'Document'}</h1>
-        <div className="viewer-brand"><BrandLogo to="/app" /></div>
+        <div className="viewer-brand"><BrandLogo /></div>
         <div className="viewer-actions"><ThemeToggle /></div>
       </header>
       <main id="reader" className="viewer-main">

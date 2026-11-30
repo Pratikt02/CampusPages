@@ -1700,15 +1700,23 @@ body {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: .75rem;
+  gap: .55rem;
   text-decoration: none;
   color: var(--text);
-  font-weight: 800;
-  font-size: 1.35rem;
   min-height: var(--tap);
+  font-size: 1.15rem;
+  font-weight: 800;
   letter-spacing: -0.03em;
 }
-.brand small { display: block; font-weight: 500; font-size: .75rem; color: var(--text-muted); line-height: 1.2; }
+.brand-logo-frame { display: inline-flex; flex: 0 0 auto; align-items: center; animation: float 3s ease-in-out infinite; }
+.brand-logo-image { display: block; width: auto; height: clamp(40px, 3.5vw, 48px); object-fit: contain; transition: transform 180ms ease; }
+.brand-copy { display: block; }
+.brand-name { display: block; color: var(--text); line-height: 1.15; }
+.brand-slogan { display: block; color: var(--text-muted); font-size: .75rem; font-weight: 500; line-height: 1.2; }
+.brand:hover .brand-logo-frame, .brand:focus-visible .brand-logo-frame { animation-play-state: paused; }
+.brand:hover .brand-logo-image, .brand:focus-visible .brand-logo-image { transform: scale(1.04); }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@media (prefers-reduced-motion: reduce) { .brand-logo-frame { animation: none; } }
 
 /* Hero */
 .hero { display: grid; gap: var(--space-12); align-items: center; padding-block: var(--space-10); }
@@ -1751,8 +1759,9 @@ body {
 .footer::before { top: -15rem; left: 8%; background: radial-gradient(circle, rgb(56 189 248 / .24), transparent 68%); animation: footer-orb 12s ease-in-out infinite alternate; }
 .footer::after { right: 2%; bottom: -18rem; background: radial-gradient(circle, rgb(167 139 250 / .26), transparent 68%); animation: footer-orb 15s ease-in-out infinite alternate-reverse; }
 .footer .brand { color: #fff; }
-.footer .brand > span { color: #fff; font-weight: 850; }
-.footer .brand small, .footer .text-dim { color: #c7d2fe; }
+.footer .brand-logo-image { height: 56px; }
+.footer .brand-name { color: inherit; }
+.footer .brand-slogan, .footer .text-dim { color: #c7d2fe; }
 .footer-grid { position: relative; z-index: 1; display: grid; gap: var(--space-10); grid-template-columns: minmax(16rem, 1.5fr) repeat(2, minmax(10rem, .7fr)); }
 .footer-grid > div { animation: footer-column-in 600ms ease-out both; animation-delay: calc(var(--footer-column, 0) * 100ms); }
 .footer-grid > div:nth-child(2) { --footer-column: 1; }
@@ -3286,7 +3295,7 @@ body {
   .section { padding-block: clamp(2.25rem, 9vw, 3.5rem); }
 
   .nav-inner { min-height: 4rem; gap: .5rem; }
-  .nav-inner > .brand { min-width: 0; font-size: 1.15rem; }
+  .nav-inner > .brand { min-width: 0; }
   .nav-actions { gap: .35rem; }
   .nav-actions > .btn, .nav-actions > a { padding-inline: .65rem; }
   .nav-menu { padding-block: .75rem; }
@@ -3350,7 +3359,6 @@ body {
   .viewer-header { grid-template-columns: minmax(0, 1fr) auto; gap: .4rem .6rem; padding: .5rem .65rem; }
   .viewer-title { grid-column: 1; grid-row: 1; font-size: .95rem; }
   .viewer-brand { grid-column: 1; grid-row: 2; justify-self: start; }
-  .viewer-brand .brand { font-size: 1rem; }
   .viewer-actions { grid-column: 2; grid-row: 1 / span 2; }
   .viewer-toolbar { justify-content: center; gap: .15rem; padding: 0 .2rem; }
   .viewer-toolbar .tool-group { justify-content: center; gap: .1rem; }
@@ -3368,8 +3376,6 @@ body {
 
 @media (max-width: 22rem) {
   .container { width: calc(100% - 1rem); }
-  .brand { gap: .45rem; font-size: 1rem; }
-  .nav-inner > .brand { font-size: 1rem; }
   .nav-actions > .icon-btn { min-width: 2.5rem; }
   .hero-metrics { grid-template-columns: 1fr; }
   .home-year-grid { grid-template-columns: 1fr; }
@@ -3409,6 +3415,8 @@ body {
 }
 .login-page .auth-panel h1 { margin-top: 1.25rem; }
 .login-page .auth-panel > .brand { margin-bottom: .25rem; }
+.login-page .brand-logo-image, .register-header .brand-logo-image { height: clamp(64px, 8vw, 80px); }
+.login-page .auth-panel > .brand, .register-header .brand { font-size: 1.35rem; }
 .login-page .auth-panel form { margin-top: 1.5rem; }
 .login-page .field { margin-bottom: 1.1rem; }
 .login-page .field input { min-height: 3.15rem; }

@@ -8,7 +8,7 @@ export default function AccountHomePage({ area }) {
   return (
     <>
       <header className="nav"><div className="container nav-inner">
-        <BrandLogo to="/" />
+        <BrandLogo />
         <div className="nav-actions"><ThemeToggle /><button className="btn btn-danger" onClick={logout}>Sign out</button></div>
       </div></header>
       <main id="main" className="container section">
