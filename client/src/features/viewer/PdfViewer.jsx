@@ -8,6 +8,7 @@ import { clamp, contentUrl, fitPageScale, fitWidthScale, nextZoom, outputScaleFo
 import { searchPdf } from './pdfSearch.js';
 import { studyApi } from '../../api/study.js';
 import { notifyUnauthorized } from '../../api/client.js';
+import { useAutoHideControls } from './useAutoHideControls.js';
 
 const errorText = (e) => (e?.status === 401 ? 'Your session has expired. Please sign in again.'
   : e?.status === 404 ? 'This document is no longer available.' : 'The document could not be loaded.');
@@ -90,6 +91,7 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
   const [current, setCurrent] = useState(1); const [pageInput, setPageInput] = useState('1');
   const [tool, setTool] = useState('pan'); const [color, setColor] = useState('#2563eb'); const [strokeWidth, setStrokeWidth] = useState(0.006);
   const [zoomPulse, setZoomPulse] = useState(null); const zoomPulseId = useRef(0);
+  const controls = useAutoHideControls();
   const scroller = useRef(null); const els = useRef(new Map()); const raf = useRef(0);
   const registerEl = useCallback((n, el) => { if (el) els.current.set(n, el); else els.current.delete(n); }, []);
 
@@ -270,7 +272,8 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
   }
   return (
     <section
-      className={`viewer ${isMinimized ? 'viewer--minimized' : 'viewer--fullscreen'}`}
+      {...controls}
+      className={`${controls.className} ${isMinimized ? 'viewer--minimized' : 'viewer--fullscreen'}`}
       aria-label={`Reader: ${title}`}
     >
       <div className="viewer-toolbar" role="toolbar" aria-label="Document controls">
@@ -360,7 +363,7 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
         onClear={() => annotations.savePage(current, [])} status={annotations.status} />
       <ZoomMagnifierOverlay trigger={zoomPulse} viewportRef={scroller} />
       {/* Context-menu blocking is a casual-copying deterrent only, not a security boundary. */}
-      <div ref={scroller} className="viewer-scroll" tabIndex={0} onScroll={onScroll} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} aria-label="Document pages. Use plus and minus to zoom, 0 to fit width.">
+      <div ref={scroller} className="viewer-scroll" tabIndex={0} onScroll={(event) => { onScroll(); controls.reveal(); }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} aria-label="Document pages. Use plus and minus to zoom, 0 to fit width.">
         <div className="pdf-pages">
           {Array.from({ length: total }, (_, i) => (
             <PdfPage key={i + 1} pdf={state.pdf} pageNumber={i + 1} scale={scale} outputDpr={outputDpr} base={state.base} root={scroller} registerEl={registerEl}

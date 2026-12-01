@@ -68,7 +68,7 @@ export default function StudentDashboard() {
       {progress.error && <ErrorState message={progress.error.message} onRetry={progress.reload} />}
       {!!progress.data?.items.length && <section className="card continue-reading" aria-labelledby="continue-reading-heading">
         <div className="section-header-row"><div><span className="eyebrow">Pick up where you left off</span><h2 id="continue-reading-heading">Continue reading</h2></div></div>
-        <ul>{progress.data.items.slice(0, 4).map(({ document, page, updatedAt }) => <li key={document.id}>
+        <ul>{progress.data.items.slice(0, 3).map(({ document, page, updatedAt }) => <li key={document.id}>
           <Link to={`/app/documents/${document.id}`}><span><strong>{document.title}</strong><small>{document.subject?.name ?? 'Study material'} · Page {page} · {new Date(updatedAt).toLocaleDateString()}</small></span><span aria-hidden="true">→</span></Link>
         </li>)}</ul>
       </section>}

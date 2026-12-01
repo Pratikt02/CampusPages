@@ -222,7 +222,27 @@ body {
 }
 
 :root[data-theme='dark'] .hero p {
-  color: var(--text);
+  color: #172033;
+  text-shadow: 0 1px 3px rgb(255 255 255 / 0.85);
+}
+
+:root[data-theme='dark'] .hero h1 {
+  color: #000;
+  filter: drop-shadow(0 1px 3px rgb(255 255 255 / 0.8));
+}
+
+:root[data-theme='dark'] .hero-tagline {
+  color: #4338ca;
+  filter: drop-shadow(0 1px 3px rgb(255 255 255 / 0.8));
+}
+
+:root[data-theme='dark'] .hero-section-scrim {
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.52) 0%,
+    rgb(255 255 255 / 0.27) 38%,
+    rgb(15 23 42 / 0.12) 100%
+  );
 }
 
 .cta-row {
@@ -2963,6 +2983,42 @@ body {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem;
   padding: .3rem clamp(.65rem, 1.4vw, 1.25rem); background: var(--surface); border-bottom: 1px solid var(--border);
 }
+.viewer.viewer--controls-visible .viewer-toolbar,
+.viewer.viewer--controls-visible > .annotation-toolbar,
+.viewer:has(:focus-visible) .viewer-toolbar,
+.viewer:has(:focus-visible) > .annotation-toolbar {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.viewer.viewer--controls-hidden .viewer-toolbar,
+.viewer.viewer--controls-hidden > .annotation-toolbar {
+  opacity: 0;
+  transform: translateY(-115%);
+  pointer-events: none;
+}
+.viewer.viewer--controls-hidden:has(:focus-visible) .viewer-toolbar,
+.viewer.viewer--controls-hidden:has(:focus-visible) > .annotation-toolbar {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.viewer .viewer-toolbar,
+.viewer > .annotation-toolbar {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  right: 0;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.viewer .viewer-toolbar { top: 0; }
+.viewer > .annotation-toolbar { top: 3.1rem; }
+.viewer .viewer-toolbar { gap: .25rem; padding-block: .2rem; }
+.viewer .viewer-toolbar .icon-btn { min-height: 2rem; min-width: 2rem; }
+.viewer:has(.annotation-status--error) .viewer-toolbar,
+.viewer:has(.annotation-status--error) > .annotation-toolbar { opacity: 1; transform: translateY(0); pointer-events: auto; }
+.viewer.viewer--controls-hidden:has(:focus-visible) .viewer-toolbar,
+.viewer.viewer--controls-hidden:has(:focus-visible) > .annotation-toolbar { transition-duration: 0ms; }
 .viewer-controls-right { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; min-width: 0; }
 .viewer-control-group {
   display: flex; flex-wrap: wrap; align-items: center; gap: .12rem; padding: .12rem;
@@ -3179,6 +3235,7 @@ body {
 }
 
 .viewer {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
@@ -3247,6 +3304,7 @@ body {
 }
 
 @media (max-width: 40rem) {
+  .viewer > .annotation-toolbar { top: 4.1rem; }
   .viewer.viewer--minimized {
     width: calc(100vw - 1rem);
     height: calc(100dvh - 1rem);

@@ -5,6 +5,7 @@ import { AnnotationToolbar } from './AnnotationToolbar.jsx';
 import { ZoomMagnifierOverlay } from './ZoomMagnifierOverlay.jsx';
 import { clampPan, contentUrl, fitPageScale, nextZoom, zoomAround, MAX_ZOOM, MIN_ZOOM } from './viewMath.js';
 import { notifyUnauthorized } from '../../api/client.js';
+import { useAutoHideControls } from './useAutoHideControls.js';
 
 const errorText = (s) => (s === 401 ? 'Your session has expired. Please sign in again.' : s === 404 ? 'This document is no longer available.' : 'The image could not be loaded.');
 
@@ -17,6 +18,7 @@ export default function ImageViewer({ docId, title, annotations = { pages: {}, s
   const [tool, setTool] = useState('pan'); const [color, setColor] = useState('#2563eb'); const [strokeWidth, setStrokeWidth] = useState(0.006);
   const [zoomPulse, setZoomPulse] = useState(null); const zoomPulseId = useRef(0);
   const stage = useRef(null); const pointers = useRef(new Map()); const gesture = useRef(null);
+  const controls = useAutoHideControls();
 
   useEffect(() => { // fetch with the session cookie; an object URL keeps the bytes in memory only (never a public URL)
     const ctl = new AbortController(); let url;
@@ -83,7 +85,7 @@ export default function ImageViewer({ docId, title, annotations = { pages: {}, s
     );
   }
   return (
-    <section className="viewer" aria-label={`Reader: ${title}`}>
+    <section {...controls} aria-label={`Reader: ${title}`}>
       <div className="viewer-toolbar" role="toolbar" aria-label="Image controls">
         <div className="tool-group">
           <button type="button" className="btn icon-btn" aria-label="Zoom out" onClick={() => { zoomTo(nextZoom(scale, -1)); triggerZoomPulse('out'); }} disabled={!nat || scale <= MIN_ZOOM + 0.001}><ZoomOut size={20} aria-hidden="true" /></button>
