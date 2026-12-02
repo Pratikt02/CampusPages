@@ -3304,7 +3304,18 @@ body {
 }
 
 @media (max-width: 40rem) {
-  .viewer > .annotation-toolbar { top: 4.1rem; }
+  /* On phones the two control rows need their own layout space. Keeping them
+     absolutely positioned makes them cover the first PDF page. */
+  .viewer .viewer-toolbar,
+  .viewer > .annotation-toolbar {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .viewer .viewer-toolbar { order: 0; }
+  .viewer > .annotation-toolbar { order: 1; }
+  .viewer .viewer-scroll { order: 2; }
   .viewer.viewer--minimized {
     width: calc(100vw - 1rem);
     height: calc(100dvh - 1rem);

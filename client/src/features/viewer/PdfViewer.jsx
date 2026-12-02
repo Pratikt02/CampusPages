@@ -272,7 +272,11 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
   }
   return (
     <section
-      {...controls}
+      className={controls.className}
+      onPointerMove={controls.onPointerMove}
+      onPointerDown={controls.onPointerDown}
+      onFocusCapture={controls.onFocusCapture}
+      onScroll={controls.onScroll}
       className={`${controls.className} ${isMinimized ? 'viewer--minimized' : 'viewer--fullscreen'}`}
       aria-label={`Reader: ${title}`}
     >

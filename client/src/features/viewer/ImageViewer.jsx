@@ -85,7 +85,8 @@ export default function ImageViewer({ docId, title, annotations = { pages: {}, s
     );
   }
   return (
-    <section {...controls} aria-label={`Reader: ${title}`}>
+    <section className={controls.className} onPointerMove={controls.onPointerMove} onPointerDown={controls.onPointerDown}
+      onFocusCapture={controls.onFocusCapture} onScroll={controls.onScroll} aria-label={`Reader: ${title}`}>
       <div className="viewer-toolbar" role="toolbar" aria-label="Image controls">
         <div className="tool-group">
           <button type="button" className="btn icon-btn" aria-label="Zoom out" onClick={() => { zoomTo(nextZoom(scale, -1)); triggerZoomPulse('out'); }} disabled={!nat || scale <= MIN_ZOOM + 0.001}><ZoomOut size={20} aria-hidden="true" /></button>
