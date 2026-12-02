@@ -3316,6 +3316,18 @@ body {
   .viewer .viewer-toolbar { order: 0; }
   .viewer > .annotation-toolbar { order: 1; }
   .viewer .viewer-scroll { order: 2; }
+  /* Once controls auto-hide, reclaim their rows so the PDF moves up. */
+  .viewer.viewer--controls-hidden:not(:has(:focus-visible)):not(:has(.annotation-status--error)) .viewer-toolbar,
+  .viewer.viewer--controls-hidden:not(:has(:focus-visible)):not(:has(.annotation-status--error)) > .annotation-toolbar {
+    height: 0;
+    min-height: 0;
+    margin: 0;
+    padding-block: 0;
+    border-width: 0;
+    overflow: hidden;
+    flex-basis: 0;
+    transition: opacity 180ms ease, transform 180ms ease, height 180ms ease, padding 180ms ease;
+  }
   .viewer.viewer--minimized {
     width: calc(100vw - 1rem);
     height: calc(100dvh - 1rem);
