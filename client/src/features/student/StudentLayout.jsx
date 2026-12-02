@@ -11,43 +11,66 @@ export function BrowserReminderScheduler() {
   const [error, setError] = useState('');
   const [dueReminders, setDueReminders] = useState([]);
   const dismissedReminders = useRef(new Set());
+  const announcedReminders = useRef(new Set());
   useEffect(() => {
     if (!user) {
       setDueReminders([]);
       setError('');
       dismissedReminders.current.clear();
+      announcedReminders.current.clear();
       return undefined;
     }
     let active = true;
     let checking = false;
+    announcedReminders.current.clear();
     const check = async () => {
       if (checking) return;
       checking = true;
       try {
-        const { items } = await studyApi.reminders();
+        let items;
+        try {
+          ({ items } = await studyApi.reminders());
+        } catch (error) {
+          // Network interruptions are retried on the next interval/focus. They
+          // are not evidence of a reminder delivery failure, especially when
+          // the user has no reminders scheduled.
+          if (active && error?.status !== 0) {
+            setError(`Could not check reminders: ${error instanceof Error ? error.message : String(error)}`);
+          }
+          return;
+        }
         if (!active) return;
         const due = items.filter((reminder) => new Date(reminder.dueAt) <= new Date());
         setDueReminders(due.filter((reminder) => !dismissedReminders.current.has(reminder.id)));
-        if (active) setError('');
+        setError('');
         if (typeof window.Notification !== 'function' || window.Notification.permission !== 'granted') return;
         for (const reminder of items) {
           if (!active) return;
           if (new Date(reminder.dueAt) > new Date() || reminder.notifiedAt) continue;
-          const notification = new window.Notification(reminder.title, {
-            body: reminder.document ? `Time to study ${reminder.document.title}.` : 'Your study reminder is due.',
-            tag: `campuspages-reminder-${reminder.id}`,
-          });
-          notification.onclick = () => {
-            window.focus();
-            if (reminder.document) window.location.assign(`/app/documents/${encodeURIComponent(reminder.document.id)}`);
-          };
-          const result = await studyApi.markReminderDelivered(reminder.id);
-          if (!result.delivered) notification.close();
-        }
-      } catch (error) {
-        if (active) {
-          const detail = error instanceof Error ? error.message : String(error);
-          setError(`Browser reminder delivery failed: ${detail}`);
+          let notification;
+          try {
+            if (!announcedReminders.current.has(reminder.id)) {
+              notification = new window.Notification(reminder.title, {
+                body: reminder.document ? `Time to study ${reminder.document.title}.` : 'Your study reminder is due.',
+                tag: `campuspages-reminder-${reminder.id}`,
+              });
+              announcedReminders.current.add(reminder.id);
+              notification.onclick = () => {
+                window.focus();
+                if (reminder.document) window.location.assign(`/app/documents/${encodeURIComponent(reminder.document.id)}`);
+              };
+            }
+            const result = await studyApi.markReminderDelivered(reminder.id);
+            if (!result.delivered) {
+              notification?.close();
+              announcedReminders.current.delete(reminder.id);
+            }
+          } catch (deliveryError) {
+            if (active) {
+              const detail = deliveryError instanceof Error ? deliveryError.message : String(deliveryError);
+              setError(`A due reminder could not be recorded as delivered: ${detail}`);
+            }
+          }
         }
       } finally {
         checking = false;
