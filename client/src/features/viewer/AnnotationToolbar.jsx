@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Highlighter, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { Check, Eraser, Highlighter, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
 
 const tools = [
   { value: 'pan', label: 'Pan', Icon: MousePointer2 },
   { value: 'pencil', label: 'Pencil', Icon: Pencil },
   { value: 'highlighter', label: 'Highlighter', Icon: Highlighter },
+  { value: 'eraser', label: 'Eraser', Icon: Eraser },
 ];
 
 const RETURN_ANIMATION_MS = 1060;

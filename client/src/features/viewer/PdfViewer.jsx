@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Maximize2, Minimize2, Moon, MoveHorizontal, RefreshCw, Search, Sun, ZoomIn, ZoomOut } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Maximize2, Minimize2, Moon, MoveHorizontal, PanelTopClose, PanelTopOpen, RefreshCw, Search, Sun, ZoomIn, ZoomOut } from 'lucide-react';
 import { openPdf, isRenderCancelled } from './pdfjs.js';
 import { AnnotationLayer } from './AnnotationLayer.jsx';
 import { AnnotationToolbar } from './AnnotationToolbar.jsx';
@@ -67,7 +67,7 @@ function PdfPage({ pdf, pageNumber, scale, outputDpr, base, root, registerEl, an
 export default function PdfViewer({ docId, title, size: fileSize, annotations = { pages: {}, status: 'ready', savePage: () => {} } }) {
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [mode, setMode] = useState('page'); const [custom, setCustom] = useState(1);
+  const [mode, setMode] = useState(() => window.matchMedia('(max-width: 640px)').matches ? 'width' : 'page'); const [custom, setCustom] = useState(1);
   const [pageTheme, setPageTheme] = useState('white');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -91,9 +91,17 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
   const [current, setCurrent] = useState(1); const [pageInput, setPageInput] = useState('1');
   const [tool, setTool] = useState('pan'); const [color, setColor] = useState('#2563eb'); const [strokeWidth, setStrokeWidth] = useState(0.006);
   const [zoomPulse, setZoomPulse] = useState(null); const zoomPulseId = useRef(0);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const controls = useAutoHideControls();
   const scroller = useRef(null); const els = useRef(new Map()); const raf = useRef(0);
   const registerEl = useCallback((n, el) => { if (el) els.current.set(n, el); else els.current.delete(n); }, []);
+
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 640px)');
+    const syncMode = () => setMode((currentMode) => currentMode === 'custom' ? currentMode : mobile.matches ? 'width' : 'page');
+    mobile.addEventListener('change', syncMode);
+    return () => mobile.removeEventListener('change', syncMode);
+  }, []);
 
   useEffect(() => {
     let cancelled = false; let task;
@@ -272,15 +280,21 @@ export default function PdfViewer({ docId, title, size: fileSize, annotations = 
   }
   return (
     <section
-      className={controls.className}
+      className={`${controls.className} ${mobileToolsOpen ? 'viewer--mobile-tools-open' : 'viewer--mobile-tools-closed'} ${isMinimized ? 'viewer--minimized' : 'viewer--fullscreen'}`}
       onPointerMove={controls.onPointerMove}
       onPointerDown={controls.onPointerDown}
       onFocusCapture={controls.onFocusCapture}
       onScroll={controls.onScroll}
-      className={`${controls.className} ${isMinimized ? 'viewer--minimized' : 'viewer--fullscreen'}`}
       aria-label={`Reader: ${title}`}
     >
-      <div className="viewer-toolbar" role="toolbar" aria-label="Document controls">
+      <div className="viewer-mobile-toolbar-toggle-row">
+        <button type="button" className="btn viewer-mobile-toolbar-toggle" aria-expanded={mobileToolsOpen}
+          aria-controls="pdf-reader-toolbars" onClick={() => setMobileToolsOpen((open) => !open)}>
+          {mobileToolsOpen ? <PanelTopClose size={18} aria-hidden="true" /> : <PanelTopOpen size={18} aria-hidden="true" />}
+          {mobileToolsOpen ? 'Close tools' : 'Tools'}
+        </button>
+      </div>
+      <div id="pdf-reader-toolbars" className="viewer-toolbar" role="toolbar" aria-label="Document controls">
         <div className="viewer-control-group viewer-page-controls" role="group" aria-label="Page navigation">
           <button type="button" className="btn icon-btn" aria-label="Previous page" onClick={() => goTo(current - 1)} disabled={current <= 1}><ChevronLeft size={20} aria-hidden="true" /></button>
           <form onSubmit={(e) => { e.preventDefault(); goTo(Number(pageInput)); }} className="page-form">

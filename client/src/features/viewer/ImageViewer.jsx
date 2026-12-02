@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, RefreshCw, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Maximize2, PanelTopClose, PanelTopOpen, RefreshCw, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnnotationLayer } from './AnnotationLayer.jsx';
 import { AnnotationToolbar } from './AnnotationToolbar.jsx';
 import { ZoomMagnifierOverlay } from './ZoomMagnifierOverlay.jsx';
@@ -14,11 +14,20 @@ export default function ImageViewer({ docId, title, annotations = { pages: {}, s
   const [attempt, setAttempt] = useState(0);
   const [nat, setNat] = useState(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [mobileViewport, setMobileViewport] = useState(() => window.matchMedia('(max-width: 640px)').matches);
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 }); const [fit, setFit] = useState(true);
   const [tool, setTool] = useState('pan'); const [color, setColor] = useState('#2563eb'); const [strokeWidth, setStrokeWidth] = useState(0.006);
   const [zoomPulse, setZoomPulse] = useState(null); const zoomPulseId = useRef(0);
   const stage = useRef(null); const pointers = useRef(new Map()); const gesture = useRef(null);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const controls = useAutoHideControls();
+
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 640px)');
+    const syncViewport = () => setMobileViewport(mobile.matches);
+    mobile.addEventListener('change', syncViewport);
+    return () => mobile.removeEventListener('change', syncViewport);
+  }, []);
 
   useEffect(() => { // fetch with the session cookie; an object URL keeps the bytes in memory only (never a public URL)
     const ctl = new AbortController(); let url;
@@ -41,7 +50,7 @@ export default function ImageViewer({ docId, title, annotations = { pages: {}, s
     return () => ro.disconnect();
   }, [state.status]);
 
-  const fitScale = nat ? Math.min(fitPageScale(size.w, size.h, nat.w, nat.h, 16), 1) : 1;
+  const fitScale = nat ? Math.min(mobileViewport ? size.w / nat.w : fitPageScale(size.w, size.h, nat.w, nat.h, 16), 1) : 1;
   const scale = fit ? fitScale : view.scale;
   const pos = nat ? (fit ? { x: 0, y: 0 } : clampPan(view.x, view.y, nat.w * scale, nat.h * scale, size.w, size.h)) : { x: 0, y: 0 };
   const apply = (next) => { setFit(false); setView({ scale: next.scale, ...clampPan(next.x, next.y, nat.w * next.scale, nat.h * next.scale, size.w, size.h) }); };
@@ -85,9 +94,16 @@ export default function ImageViewer({ docId, title, annotations = { pages: {}, s
     );
   }
   return (
-    <section className={controls.className} onPointerMove={controls.onPointerMove} onPointerDown={controls.onPointerDown}
+    <section className={`${controls.className} ${mobileToolsOpen ? 'viewer--mobile-tools-open' : 'viewer--mobile-tools-closed'}`} onPointerMove={controls.onPointerMove} onPointerDown={controls.onPointerDown}
       onFocusCapture={controls.onFocusCapture} onScroll={controls.onScroll} aria-label={`Reader: ${title}`}>
-      <div className="viewer-toolbar" role="toolbar" aria-label="Image controls">
+      <div className="viewer-mobile-toolbar-toggle-row">
+        <button type="button" className="btn viewer-mobile-toolbar-toggle" aria-expanded={mobileToolsOpen}
+          aria-controls="image-reader-toolbars" onClick={() => setMobileToolsOpen((open) => !open)}>
+          {mobileToolsOpen ? <PanelTopClose size={18} aria-hidden="true" /> : <PanelTopOpen size={18} aria-hidden="true" />}
+          {mobileToolsOpen ? 'Close tools' : 'Tools'}
+        </button>
+      </div>
+      <div id="image-reader-toolbars" className="viewer-toolbar" role="toolbar" aria-label="Image controls">
         <div className="tool-group">
           <button type="button" className="btn icon-btn" aria-label="Zoom out" onClick={() => { zoomTo(nextZoom(scale, -1)); triggerZoomPulse('out'); }} disabled={!nat || scale <= MIN_ZOOM + 0.001}><ZoomOut size={20} aria-hidden="true" /></button>
           <output className="zoom-label" aria-label="Zoom level">{Math.round(scale * 100)}%</output>

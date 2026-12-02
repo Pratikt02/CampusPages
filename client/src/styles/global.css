@@ -2983,6 +2983,7 @@ body {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem;
   padding: .3rem clamp(.65rem, 1.4vw, 1.25rem); background: var(--surface); border-bottom: 1px solid var(--border);
 }
+.viewer-mobile-toolbar-toggle-row { display: none; }
 .viewer.viewer--controls-visible .viewer-toolbar,
 .viewer.viewer--controls-visible > .annotation-toolbar,
 .viewer:has(:focus-visible) .viewer-toolbar,
@@ -3313,12 +3314,54 @@ body {
     flex: 0 0 auto;
     width: 100%;
   }
-  .viewer .viewer-toolbar { order: 0; }
-  .viewer > .annotation-toolbar { order: 1; }
-  .viewer .viewer-scroll { order: 2; }
-  /* Once controls auto-hide, reclaim their rows so the PDF moves up. */
-  .viewer.viewer--controls-hidden:not(:has(:focus-visible)):not(:has(.annotation-status--error)) .viewer-toolbar,
-  .viewer.viewer--controls-hidden:not(:has(:focus-visible)):not(:has(.annotation-status--error)) > .annotation-toolbar {
+  .viewer-mobile-toolbar-toggle-row {
+    position: absolute;
+    z-index: 12;
+    right: .85rem;
+    bottom: calc(.85rem + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    order: 0;
+    pointer-events: none;
+  }
+  .viewer .viewer-toolbar { order: 1; }
+  .viewer > .annotation-toolbar { order: 2; }
+  .viewer .viewer-scroll, .viewer .image-stage { order: 3; }
+  .viewer-mobile-toolbar-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .65rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--brand) 72%, white);
+    border-radius: var(--radius-full);
+    background: var(--brand);
+    color: var(--on-brand);
+    font-size: .9rem;
+    font-weight: 750;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--brand) 32%, transparent), 0 2px 8px rgb(15 23 42 / 22%);
+    pointer-events: auto;
+    transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  }
+  .viewer-mobile-toolbar-toggle:hover { background: var(--brand-hover); box-shadow: 0 10px 28px color-mix(in srgb, var(--brand) 38%, transparent); }
+  .viewer-mobile-toolbar-toggle:active { transform: scale(.96); }
+  .viewer .viewer-toolbar,
+  .viewer > .annotation-toolbar {
+    box-shadow: 0 8px 22px rgb(15 23 42 / 12%);
+    transition: opacity 180ms ease, transform 220ms ease, height 180ms ease, padding 180ms ease;
+  }
+  .viewer.viewer--mobile-tools-open .viewer-toolbar,
+  .viewer.viewer--mobile-tools-open > .annotation-toolbar { animation: mobile-tools-enter 220ms ease both; }
+  .viewer.viewer--mobile-tools-open > .annotation-toolbar { animation-delay: 35ms; }
+  /* Mobile controls stay open until the user closes them. */
+  .viewer.viewer--mobile-tools-open .viewer-toolbar,
+  .viewer.viewer--mobile-tools-open > .annotation-toolbar {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  /* Closed controls collapse completely, leaving the PDF unobstructed. */
+  .viewer.viewer--mobile-tools-closed .viewer-toolbar,
+  .viewer.viewer--mobile-tools-closed > .annotation-toolbar {
     height: 0;
     min-height: 0;
     margin: 0;
@@ -3336,6 +3379,16 @@ body {
     min-height: 0;
     border-radius: .75rem;
   }
+}
+
+@keyframes mobile-tools-enter {
+  from { opacity: 0; transform: translateY(-.45rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer.viewer--mobile-tools-open .viewer-toolbar,
+  .viewer.viewer--mobile-tools-open > .annotation-toolbar { animation: none; }
 }
 
 
@@ -3503,6 +3556,66 @@ body {
   .annotation-status { flex-basis: 100%; max-width: none; }
   .zoom-label { min-width: 3.2rem; font-size: .85rem; }
   .viewer-main { padding: .5rem; }
+
+  /* Give touch controls room to breathe and group related actions clearly. */
+  .viewer .viewer-toolbar {
+    display: grid;
+    gap: .4rem;
+    padding: .45rem .6rem;
+    background: var(--surface);
+  }
+  .viewer .viewer-page-controls {
+    width: 100%;
+    justify-content: space-between;
+    padding: .2rem .35rem;
+    border-radius: 1rem;
+    background: var(--surface-2);
+  }
+  .viewer .viewer-controls-right {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: .35rem;
+  }
+  .viewer .viewer-controls-right > .viewer-control-group {
+    min-width: 0;
+    width: 100%;
+    justify-content: space-around;
+    gap: .15rem;
+    padding: .15rem;
+    border-radius: .8rem;
+    background: var(--surface-2);
+  }
+  .viewer .viewer-zoom-controls { grid-column: 1 / -1; }
+  .viewer .viewer-appearance-controls { grid-column: auto; }
+  .viewer .bookmark-select { flex: 1; width: auto; max-width: none; min-width: 0; }
+  .viewer .viewer-toolbar .icon-btn { min-width: 2.4rem; min-height: 2.4rem; border-radius: .7rem; }
+  .viewer > .annotation-toolbar {
+    display: grid;
+    gap: .35rem;
+    padding: .45rem .6rem;
+    background: var(--surface);
+  }
+  .viewer .annotation-tool-buttons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .35rem;
+  }
+  .viewer .annotation-mode-group { grid-column: 1 / -1; justify-content: space-around; }
+  .viewer .annotation-style-group { justify-content: space-between; }
+  .viewer .annotation-tool-group { min-height: 2.55rem; padding: .12rem; border-radius: .8rem; }
+  .viewer .annotation-toolbar .icon-btn { min-width: 2.3rem; min-height: 2.3rem; }
+  .viewer .annotation-status {
+    flex-basis: auto;
+    max-width: 100%;
+    padding: .35rem .55rem;
+    border-radius: .7rem;
+    font-size: .68rem;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .modal-backdrop { padding: .5rem; }
   .modal { max-height: calc(100dvh - 1rem); padding: 1.25rem; }
